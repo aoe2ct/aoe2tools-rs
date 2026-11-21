@@ -9,10 +9,7 @@ use axum::{
 use axum_extra::{
     TypedHeader,
     extract::{CookieJar, cookie::Cookie},
-    headers::{
-        Authorization, Header,
-        authorization::{Bearer, Credentials},
-    },
+    headers::{Authorization, authorization::Bearer},
 };
 use migration::{Migrator, MigratorTrait};
 use oauth2::{AuthorizationCode, CsrfToken, Scope, TokenResponse};
@@ -20,12 +17,16 @@ use sea_orm::{Database, DatabaseConnection, EntityTrait};
 use serde::{Deserialize, Serialize};
 use tower_http::cors::CorsLayer;
 
-use crate::oauth::BasicClient;
 use crate::{config::Config, oauth::oauth_client};
+use crate::{
+    oauth::BasicClient,
+    players::{add_players, list_players},
+};
 
 mod config;
 mod entity;
 mod oauth;
+mod players;
 
 async fn not_found() -> (StatusCode, Json<()>) {
     (StatusCode::NOT_FOUND, Json(()))
@@ -162,16 +163,6 @@ async fn get_tournament(
     Ok((get_status(&tournament), Json(tournament)))
 }
 
-async fn list_players(
-    State(connection): State<DatabaseConnection>,
-) -> Result<Json<Vec<entity::players::Model>>, (StatusCode, String)> {
-    let list = entity::prelude::Players::find()
-        .all(&connection)
-        .await
-        .map_err(internal_error)?;
-    Ok(Json(list))
-}
-
 async fn auth(
     bearer: Option<TypedHeader<Authorization<Bearer>>>,
     request: Request,
@@ -186,7 +177,7 @@ async fn auth(
     }
 }
 
-fn internal_error<E>(err: E) -> (StatusCode, String)
+pub fn internal_error<E>(err: E) -> (StatusCode, String)
 where
     E: std::error::Error,
 {
@@ -242,7 +233,7 @@ async fn main() {
         .route("/auth", get(discord_auth))
         .route("/tournaments", get(list_tournaments))
         .route("/tournaments/{id}", get(get_tournament))
-        .route("/players", get(list_players))
+        .route("/players", get(list_players).post(add_players))
         .merge(private_routes)
         .fallback(not_found)
         .with_state(state)
