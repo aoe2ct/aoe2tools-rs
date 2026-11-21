@@ -14,6 +14,7 @@ use axum_extra::{
         authorization::{Bearer, Credentials},
     },
 };
+use migration::{Migrator, MigratorTrait};
 use oauth2::{AuthorizationCode, CsrfToken, Scope, TokenResponse};
 use sea_orm::{Database, DatabaseConnection, EntityTrait};
 use serde::{Deserialize, Serialize};
@@ -220,6 +221,10 @@ async fn main() {
             .expect("Could not connect to the database"),
         oauth_client: oauth_client().unwrap(),
     };
+
+    Migrator::up(&state.connection, None)
+        .await
+        .expect("Could not run migrations");
 
     let origins = [
         "http://localhost:3000".parse().unwrap(),

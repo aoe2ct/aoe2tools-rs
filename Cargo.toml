@@ -3,15 +3,24 @@ name = "aoe2tools-rs"
 version = "0.1.0"
 edition = "2024"
 
+[workspace]
+members = [".", "migration"]
+
 [dependencies]
 anyhow = "1.0.104"
 axum = { version = "0.8.9", features = ["http2", "macros", "multipart"] }
 axum-extra = { version = "0.12.6", features = ["cookie", "typed-header"] }
 dotenvy = "0.15.7"
+migration = { path = "migration" }
 oauth2 = { version = "5.0.0", default-features = false }
 oauth2-reqwest = "0.1.0-alpha.3"
 reqwest = { version = "0.13.5", features = ["json"] }
-sea-orm = { version = "2.0.4", features = ["runtime-tokio", "macros", "sqlx-sqlite", "schema-sync"] }
+sea-orm = { version = "2.0.4", features = [
+  "runtime-tokio",
+  "macros",
+  "sqlx-sqlite",
+  "schema-sync",
+] }
 serde = { version = "1.0.229", features = ["derive"] }
 tokio = { version = "1.54.1", features = ["full"] }
 tower-http = { version = "0.7.1", features = ["cors"] }

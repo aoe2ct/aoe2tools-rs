@@ -1,3 +1,4 @@
 /target
+migration/target
 .env
 aoe2ct.db
