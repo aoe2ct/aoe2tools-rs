@@ -1,4 +1,4 @@
-use std::io::Cursor;
+use std::{collections::HashMap, io::Cursor};
 
 use axum::{
     Json,
@@ -6,7 +6,8 @@ use axum::{
     http::StatusCode,
 };
 use csv::ReaderBuilder;
-use sea_orm::{DatabaseConnection, EntityTrait};
+use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
+use serde::Deserialize;
 
 use crate::{entity, internal_error};
 
@@ -18,6 +19,21 @@ pub async fn list_players(
         .await
         .map_err(internal_error)?;
     Ok(Json(list))
+}
+
+#[derive(Debug, Deserialize)]
+struct PlayerSignup {
+    discord: String,
+    player_name: String,
+    player_profile: String,
+    bracket: String,
+    id: i32,
+    seed: i16,
+    group: String,
+    #[serde(default)]
+    timezone: String,
+    #[serde(default)]
+    country: String,
 }
 
 pub async fn add_players(
@@ -36,9 +52,39 @@ pub async fn add_players(
         let mut reader = ReaderBuilder::new()
             .has_headers(true)
             .from_reader(Cursor::new(data));
-        for row in reader.records() {
-            let player = row.unwrap();
-            println!("Row has content: {}", player.get(0).unwrap())
+        let mut new_players: Vec<PlayerSignup> = reader
+            .deserialize()
+            .filter_map(|player| player.ok())
+            .collect();
+        new_players.sort_by_key(|p| p.id);
+        let player_ids: Vec<i32> = new_players.iter().map(|player| player.id).collect();
+        println!("Player IDs: {:?}", player_ids);
+        let existing_players: HashMap<i32, entity::players::Model> =
+            entity::players::Entity::find()
+                .filter(entity::players::Column::RelicId.is_in(player_ids))
+                .all(&connection)
+                .await
+                .unwrap()
+                .iter()
+                .map(|ep| (ep.relic_id, ep.to_owned()))
+                .collect();
+
+        let players_to_add: Vec<entity::players::ActiveModel> = new_players
+            .iter()
+            .filter(|p| !existing_players.contains_key(&p.id))
+            .map(|p| entity::players::ActiveModel {
+                relic_id: sea_orm::ActiveValue::Set(p.id),
+                discord: sea_orm::ActiveValue::Set(p.discord.to_owned()),
+                name: sea_orm::ActiveValue::Set(p.player_name.to_owned()),
+                timezone: sea_orm::ActiveValue::Set(p.timezone.to_owned()),
+            })
+            .collect();
+        let res = entity::players::Entity::insert_many(players_to_add)
+            .exec(&connection)
+            .await;
+        match res {
+            Ok(res) => println!("Inserted: {}", res.last_insert_id.unwrap_or(-1)),
+            Err(e) => println!("{e:?}"),
         }
     }
     Ok(Json("Ok".to_string()))

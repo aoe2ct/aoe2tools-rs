@@ -8,7 +8,7 @@ use serde::Serialize;
 #[sea_orm(table_name = "players")]
 pub struct Model {
     #[sea_orm(primary_key, auto_increment = false)]
-    pub relic_id: String,
+    pub relic_id: i32,
     pub discord: String,
     pub name: String,
     pub timezone: String,
