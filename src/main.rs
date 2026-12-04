@@ -1,32 +1,31 @@
 use axum::{
     Json, Router, debug_handler,
-    extract::{FromRef, Path, Query, Request, State},
-    http::{HeaderMap, Method, StatusCode, header},
-    middleware::{self, Next},
-    response::{IntoResponse, Redirect, Response},
-    routing::get,
+    extract::{FromRef, Query, State},
+    http::{Method, StatusCode, header},
+    middleware,
+    response::{IntoResponse, Redirect},
+    routing::{get, post},
 };
-use axum_extra::{
-    TypedHeader,
-    extract::{CookieJar, cookie::Cookie},
-    headers::{Authorization, authorization::Bearer},
-};
+use axum_extra::extract::{CookieJar, cookie::Cookie};
 use migration::{Migrator, MigratorTrait};
 use oauth2::{AuthorizationCode, CsrfToken, Scope, TokenResponse};
-use sea_orm::{Database, DatabaseConnection, EntityTrait};
+use sea_orm::{Database, DatabaseConnection};
 use serde::{Deserialize, Serialize};
 use tower_http::cors::CorsLayer;
 
-use crate::{config::Config, oauth::oauth_client};
 use crate::{
+    config::Config,
     oauth::BasicClient,
+    oauth::oauth_client,
     players::{add_players, list_players},
 };
 
+mod auth;
 mod config;
 mod entity;
 mod oauth;
 mod players;
+mod tournament;
 
 async fn not_found() -> (StatusCode, Json<()>) {
     (StatusCode::NOT_FOUND, Json(()))
@@ -107,76 +106,6 @@ async fn discord_auth(
     }
 }
 
-#[derive(Serialize, Deserialize)]
-struct DiscordUserProfile {
-    id: String,
-    username: String,
-    #[serde(rename(serialize = "display_name"))]
-    global_name: String,
-}
-
-async fn get_user_profile(
-    TypedHeader(token): TypedHeader<Authorization<Bearer>>,
-) -> Result<Json<DiscordUserProfile>, StatusCode> {
-    let mut headers = HeaderMap::new();
-    headers.insert(
-        reqwest::header::AUTHORIZATION,
-        reqwest::header::HeaderValue::from_str(format!("Bearer {}", token.token()).as_str())
-            .unwrap(),
-    );
-    let client = reqwest::Client::builder()
-        .default_headers(headers)
-        .build()
-        .unwrap();
-    let response = client.get("https://discord.com/api/users/@me").send().await;
-    match response {
-        Ok(r) => {
-            if r.status() != reqwest::StatusCode::OK {
-                Err(StatusCode::UNAUTHORIZED)
-            } else {
-                let user: DiscordUserProfile = r.json().await.unwrap();
-                Ok(Json(user))
-            }
-        }
-        _ => Err(StatusCode::INTERNAL_SERVER_ERROR),
-    }
-}
-
-async fn list_tournaments(
-    State(connection): State<DatabaseConnection>,
-) -> Result<Json<Vec<entity::tournaments::Model>>, (StatusCode, String)> {
-    let list = entity::prelude::Tournaments::find()
-        .all(&connection)
-        .await
-        .map_err(internal_error)?;
-    Ok(Json(list))
-}
-
-async fn get_tournament(
-    State(connection): State<DatabaseConnection>,
-    Path(id): Path<String>,
-) -> Result<(StatusCode, Json<Option<entity::tournaments::Model>>), (StatusCode, String)> {
-    let tournament = entity::prelude::Tournaments::find_by_id(id)
-        .one(&connection)
-        .await
-        .map_err(internal_error)?;
-    Ok((get_status(&tournament), Json(tournament)))
-}
-
-async fn auth(
-    bearer: Option<TypedHeader<Authorization<Bearer>>>,
-    request: Request,
-    next: Next,
-) -> Result<Response, StatusCode> {
-    match bearer {
-        Some(_) => {
-            let response = next.run(request).await;
-            Ok(response)
-        }
-        None => Err(StatusCode::UNAUTHORIZED),
-    }
-}
-
 pub fn internal_error<E>(err: E) -> (StatusCode, String)
 where
     E: std::error::Error,
@@ -226,14 +155,16 @@ async fn main() {
     ];
 
     let private_routes = Router::new()
-        .route("/users/me", get(get_user_profile))
-        .route_layer(middleware::from_fn(auth));
+        .route("/users/me", get(auth::get_user_profile))
+        .route("/tournaments", post(tournament::create_tournament))
+        .route("/players", post(add_players))
+        .route_layer(middleware::from_fn(auth::auth));
     let app = Router::new()
         .route("/login", get(discord_login))
         .route("/auth", get(discord_auth))
-        .route("/tournaments", get(list_tournaments))
-        .route("/tournaments/{id}", get(get_tournament))
-        .route("/players", get(list_players).post(add_players))
+        .route("/tournaments", get(tournament::list_tournaments))
+        .route("/tournaments/{id}", get(tournament::get_tournament))
+        .route("/players", get(list_players))
         .merge(private_routes)
         .fallback(not_found)
         .with_state(state)
