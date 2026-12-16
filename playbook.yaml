@@ -101,9 +101,12 @@
         content: |
           SECRET_KEY={{ secret_key }}
           DATABASE_URL={{ database_url }}
+          CLIENT_ID={{ discord_client_id }}
+          CLIENT_SECRET={{ discord_client_secret }}
           DISCORD_CLIENT_ID={{ discord_client_id }}
           DISCORD_CLIENT_SECRET={{ discord_client_secret }}
           FRONTEND_BASE_URL={{ frontend_base_url }}
+          REDIRECT_URL={{ frontend_base_url }}/auth
           TWITCH_CLIENT_ID={{ twitch_client_id }}
           TWITCH_CLIENT_SECRET={{ twitch_client_secret }}
           KICK_CLIENT_ID={{ kick_client_id }}
