@@ -4,7 +4,7 @@ on: [push, pull_request]
 jobs:
   build:
     name: Ansible Lint # Naming the build is important to use it as a status check
-    runs-on: fedora-latest
+    runs-on: ubuntu-slim
     steps:
       - uses: actions/checkout@v7
       - name: Run ansible-lint
