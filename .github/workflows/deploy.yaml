@@ -48,7 +48,7 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: aoe2tools
-          path: ./aoe2tools-rs
+          path: ./release
       - name: Set up SSH
         run: |
           echo "${{ secrets.SSH_PRIVATE_KEY }}" > private_key.pem
