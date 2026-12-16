@@ -26,6 +26,7 @@ jobs:
     name: Deploy Ansible Playbook
     runs-on: ubuntu-latest
     environment: production
+    needs: build
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
