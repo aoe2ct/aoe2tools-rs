@@ -175,9 +175,7 @@ async fn main() {
                 .allow_headers(vec![header::CONTENT_TYPE, header::AUTHORIZATION])
                 .allow_credentials(true),
         );
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:3000")
-        .await
-        .unwrap();
+    let listener = tokio::net::TcpListener::bind("0.0.0.0:3000").await.unwrap();
     let _ = axum::serve(listener, app).await;
 }
 
