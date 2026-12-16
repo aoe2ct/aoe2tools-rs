@@ -1,0 +1,128 @@
+- name: Install necessary dependencies
+  hosts: webservers
+  vars:
+    dns_and_reverse_proxies:
+      - domain: "34b446db-d550-4c6a-9e12-22f1f18bfd7e.pub.instances.scw.cloud"
+        present: true
+        caddy_served: true
+        port: 3000
+        pyport: 8000
+        ssl: true
+      - domain: "api.aoe2tools.net"
+        present: true
+        caddy_served: true
+        port: 3000
+        pyport: 8000
+        ssl: true
+
+  tasks:
+    - name: Ensure Caddy is at the latest version # noqa: package-latest
+      ansible.builtin.dnf:
+        name: caddy
+        state: latest
+    - name: Enable and start Caddy
+      ansible.builtin.systemd:
+        name: caddy
+        enabled: true
+        state: started
+    - name: Configure Caddy
+      when: item.present
+      block:
+        - name: Add proxy to Caddyfile
+          ansible.builtin.copy:
+            content: |
+              {% if not item.ssl %}http://{% endif %}{{ item.domain }} {
+                reverse_proxy /stream/viewers :{{ item.pyport }}
+                reverse_proxy :{{ item.port }}
+                encode
+              }
+            dest: /etc/caddy/Caddyfile.d/{{ item.domain }}.caddyfile
+            mode: "0644"
+          when: item.caddy_served
+          loop: "{{ dns_and_reverse_proxies }}"
+    - name: Reload Caddy
+      ansible.builtin.systemd:
+        name: caddy
+        state: reloaded
+    - name: Create Group
+      ansible.builtin.group:
+        name: web
+
+    - name: Create User
+      ansible.builtin.user:
+        name: web
+        state: present
+        group: web
+        shell: /bin/bash
+
+    - name: Create web root directory
+      ansible.builtin.file:
+        path: /var/www/app
+        state: directory
+        owner: web
+        group: web
+        mode: "0755"
+    - name: Create aoe2tools directory
+      ansible.builtin.file:
+        path: /var/www/app/aoe2tools
+        state: directory
+        owner: web
+        group: web
+        mode: "0755"
+
+    - name: Create systemd unit for Axum
+      ansible.builtin.copy:
+        content: |
+          [Unit]
+          Description=FastAPI uvicorn
+          After=network.target
+
+          [Service]
+          User=web
+          WorkingDirectory=/var/www/app/aoe2tools
+          LimitNOFILE=4096
+          ExecStart=./aoe2tools
+          Restart=on-failure
+          RestartSec=5s
+
+          [Install]
+          WantedBy=multi-user.target
+        dest: /etc/systemd/system/aoe2tools.service
+        mode: "0644"
+    - name: Enable and start uvicorn
+      ansible.builtin.systemd_service:
+        name: uvicorn
+        enabled: true
+        state: started
+    - name: Reload systemd
+      ansible.builtin.systemd_service:
+        daemon_reload: true
+    - name: Upload the binary to the server
+      ansible.builtin.copy:
+        src: target/release/aoe2tools-rs
+        dest: /var/www/app/aoe2tools/aoe2tools
+        remote_src: true
+        owner: web
+        group: web
+        mode: "0755"
+    - name: Create env file
+      ansible.builtin.copy:
+        content: |
+          SECRET_KEY={{ secret_key }}
+          DATABASE_URL={{ database_url }}
+          DISCORD_CLIENT_ID={{ discord_client_id }}
+          DISCORD_CLIENT_SECRET={{ discord_client_secret }}
+          FRONTEND_BASE_URL={{ frontend_base_url }}
+          TWITCH_CLIENT_ID={{ twitch_client_id }}
+          TWITCH_CLIENT_SECRET={{ twitch_client_secret }}
+          KICK_CLIENT_ID={{ kick_client_id }}
+          KICK_CLIENT_SECRET={{ kick_client_secret }}
+          YOUTUBE_API_KEY={{ youtube_api_key }}
+        dest: /var/www/app/aoe2tools/.env
+        owner: web
+        group: web
+        mode: "0700"
+    - name: Restart aoe2tools
+      ansible.builtin.systemd_service:
+        state: restarted
+        name: aoe2tools
