@@ -49,8 +49,6 @@ jobs:
         with:
           name: aoe2tools
           path: ./release
-      - name: Debug files
-        run: ls -l release
       - name: Set up SSH
         run: |
           echo "${{ secrets.SSH_PRIVATE_KEY }}" > private_key.pem
@@ -58,15 +56,11 @@ jobs:
       - name: Setup Ansible Vault creds
         run: |
           echo "${{ secrets.SECRETS_PASSWORD }}" > vault_pass.txt
-      - name: Debug full path
-        run: ls -l /home/runner/work/aoe2tools-rs/aoe2tools-rs/release/aoe2tools-rs
       - name: Install Ansible
         shell: bash
         run: |
           sudo apt update
           sudo apt install -y ansible
-      - name: Debug full path again
-        run: ls -l /home/runner/work/aoe2tools-rs/aoe2tools-rs/release/aoe2tools-rs
       - name: Run Ansible Playbook
         env:
           ANSIBLE_USER: ${{ secrets.ANSIBLE_USER }}
