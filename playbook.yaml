@@ -91,7 +91,7 @@
         mode: "0644"
     - name: Upload the binary to the server
       ansible.builtin.copy:
-        src: release
+        src: /home/runner/work/aoe2tools-rs/aoe2tools-rs/release
         dest: /var/www/app/aoe2tools/aoe2tools
         remote_src: true
         owner: web
