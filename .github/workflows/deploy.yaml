@@ -50,7 +50,7 @@ jobs:
           name: aoe2tools
           path: ./release
       - name: Debug files
-        run: ls -R release
+        run: ls -l release
       - name: Set up SSH
         run: |
           echo "${{ secrets.SSH_PRIVATE_KEY }}" > private_key.pem
