@@ -74,7 +74,7 @@
       ansible.builtin.copy:
         content: |
           [Unit]
-          Description=FastAPI uvicorn
+          Description=aoe2tools API
           After=network.target
 
           [Service]
@@ -89,9 +89,9 @@
           WantedBy=multi-user.target
         dest: /etc/systemd/system/aoe2tools.service
         mode: "0644"
-    - name: Enable and start uvicorn
+    - name: Enable and start Axum
       ansible.builtin.systemd_service:
-        name: uvicorn
+        name: aoe2tools
         enabled: true
         state: started
     - name: Reload systemd
@@ -99,7 +99,7 @@
         daemon_reload: true
     - name: Upload the binary to the server
       ansible.builtin.copy:
-        src: release/aoe2tools
+        src: release
         dest: /var/www/app/aoe2tools/aoe2tools
         remote_src: true
         owner: web
