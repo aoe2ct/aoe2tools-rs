@@ -22,6 +22,11 @@ jobs:
         run: cargo build --profile ${{ matrix.BUILD_TARGET }}
       - name: Run tests in "${{ matrix.BUILD_TARGET }}" mode
         run: cargo test --profile ${{ matrix.BUILD_TARGET }}
+      - name: Upload release artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: aoe2tools
+          path: target/${{ matrix.BUILD_TARGET }}/aoe2tools-rs
   deploy:
     name: Deploy Ansible Playbook
     runs-on: ubuntu-latest
@@ -30,6 +35,11 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+      - name: Download release artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: aoe2tools
+          path: ./aoe2tools-rs
       - name: Set up SSH
         run: |
           echo "${{ secrets.SSH_PRIVATE_KEY }}" > private_key.pem
