@@ -89,14 +89,6 @@
           WantedBy=multi-user.target
         dest: /etc/systemd/system/aoe2tools.service
         mode: "0644"
-    - name: Enable and start Axum
-      ansible.builtin.systemd_service:
-        name: aoe2tools
-        enabled: true
-        state: started
-    - name: Reload systemd
-      ansible.builtin.systemd_service:
-        daemon_reload: true
     - name: Upload the binary to the server
       ansible.builtin.copy:
         src: release
@@ -122,6 +114,14 @@
         owner: web
         group: web
         mode: "0700"
+    - name: Enable and start Axum
+      ansible.builtin.systemd_service:
+        name: aoe2tools
+        enabled: true
+        state: started
+    - name: Reload systemd
+      ansible.builtin.systemd_service:
+        daemon_reload: true
     - name: Restart aoe2tools
       ansible.builtin.systemd_service:
         state: restarted
