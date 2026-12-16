@@ -58,6 +58,8 @@ jobs:
       - name: Setup Ansible Vault creds
         run: |
           echo "${{ secrets.SECRETS_PASSWORD }}" > vault_pass.txt
+      - name: Debug full path
+        run: ls -l /home/runner/work/aoe2tools-rs/aoe2tools-rs/release/aoe2tools-rs
       - name: Install Ansible
         shell: bash
         run: |
