@@ -82,7 +82,7 @@
           User=web
           WorkingDirectory=/var/www/app/aoe2tools
           LimitNOFILE=4096
-          ExecStart=./aoe2tools
+          ExecStart=/var/www/app/aoe2tools/aoe2tools
           Restart=on-failure
           RestartSec=5s
 
