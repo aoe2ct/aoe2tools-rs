@@ -78,10 +78,11 @@
           After=network.target
 
           [Service]
+          Type=exec
           User=web
           WorkingDirectory=/var/www/app/aoe2tools
           LimitNOFILE=4096
-          ExecStart=/var/www/app/aoe2tools/aoe2tools
+          ExecStart=./aoe2tools
           Restart=on-failure
           RestartSec=5s
 
